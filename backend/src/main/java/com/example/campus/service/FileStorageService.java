@@ -1,6 +1,7 @@
 package com.example.campus.service;
 
 import com.example.campus.entity.Attachment;
+import com.example.campus.exception.AttachmentNotFoundException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.PathResource;
 import org.springframework.core.io.Resource;
@@ -41,15 +42,15 @@ public class FileStorageService {
         String original = file.getOriginalFilename();
         if (original == null || original.isBlank()
                 || original.contains("/") || original.contains("\\") || original.contains("..")) {
-            throw badRequest("잘못된 파일 이름입니다.");
+            throw new IllegalArgumentException("잘못된 파일 이름입니다.");
         }
         if (original.length() > 240) {
-            throw badRequest("파일 이름이 너무 깁니다.");
+            throw new IllegalArgumentException("파일 이름이 너무 깁니다.");
         }
 
         String extension = original.substring(original.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
         if (!original.contains(".") || !ALLOWED.containsKey(extension)) {
-            throw badRequest("허용 형식: jpg, jpeg, png, gif");
+            throw new IllegalArgumentException("허용 형식: jpg, jpeg, png, gif");
         }
 
         // 원본명 대신 UUID를 사용해 같은 이름의 파일이 덮어써지지 않게 함
@@ -74,7 +75,7 @@ public class FileStorageService {
     public Resource load(Attachment attachment) {
         Path target = resolve(attachment.getStoredFilename());
         if (!Files.isRegularFile(target)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "파일이 없습니다.");
+            throw new AttachmentNotFoundException("파일이 없습니다. ID: " + attachment.getId());
         }
         return new PathResource(target);
     }
@@ -90,12 +91,8 @@ public class FileStorageService {
     private Path resolve(String storedFilename) {
         Path target = uploadDir.resolve(storedFilename).normalize();
         if (!target.startsWith(uploadDir)) {
-            throw badRequest("잘못된 파일 경로입니다.");
+            throw new IllegalArgumentException("잘못된 파일 경로입니다.");
         }
         return target;
-    }
-
-    private ResponseStatusException badRequest(String message) {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
 }
