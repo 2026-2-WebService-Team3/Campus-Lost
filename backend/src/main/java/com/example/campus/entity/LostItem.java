@@ -1,5 +1,6 @@
 package com.example.campus.entity;
 
+import com.example.campus.exception.AlreadyReturnedException;
 import com.example.campus.dto.LostItemRequest;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -84,8 +85,7 @@ public class LostItem {
 
     public void markAsReturned() {
         if (status == ItemStatus.RETURNED) {
-            return;
-//            throw new AlreadyReturnedException();
+            throw new AlreadyReturnedException();
         }
         status = ItemStatus.RETURNED;
     }
