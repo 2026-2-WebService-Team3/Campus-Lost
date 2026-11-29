@@ -12,11 +12,11 @@
 
 ## URL
 
-| 구분 | URL |
-|---|---|
+| 구분 | URL                                 |
+|---|-------------------------------------|
 | GitHub | https://github.com/dbseend/Campus-Lost |
-| Frontend | 배포 예정 |
-| Backend | 배포 예정 |
+| Frontend | https://campus-lost-tan.vercel.app/ |
+| Backend | https://campus-lost-lznv.onrender.com/api/items |
 | Swagger (로컬) | http://localhost:8080/swagger-ui/index.html |
 
 ## 실행 방법
