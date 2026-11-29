@@ -2,6 +2,7 @@ package com.example.campus.service;
 
 import com.example.campus.dto.LostItemRequest;
 import com.example.campus.dto.LostItemResponse;
+import com.example.campus.exception.LostItemNotFoundException;
 import com.example.campus.entity.Category;
 import com.example.campus.entity.ItemStatus;
 import com.example.campus.entity.ItemType;
@@ -9,8 +10,6 @@ import com.example.campus.entity.LostItem;
 import com.example.campus.repository.LostItemRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
-import org.springframework.http.HttpStatus;
 
 import java.util.List;
 import java.util.Locale;
@@ -69,7 +68,8 @@ public class LostItemService {
 
         lostItemRepository.findById(id).ifPresent(lostItem -> {
             lostItemRepository.delete(lostItem);
-            // DB 삭제가 성공한 뒤에 실제 파일을 삭제
+            // flush로 DELETE SQL이 성공한 뒤 파일을 삭제
+            // 한계: 커밋 전 삭제라서, 이후 파일 삭제나 커밋이 실패하면 DB는 롤백되지만 지운 파일은 복구되지 않음
             lostItemRepository.flush();
             lostItem.getAttachmentList().forEach(fileStorageService::deleteIfExists);
         });
@@ -79,14 +79,6 @@ public class LostItemService {
     public LostItemResponse markAsReturned(Long id) {
 
         LostItem lostItem = getLostItem(id);
-
-        if (lostItem.getStatus() == ItemStatus.RETURNED) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "이미 반환 처리된 물품입니다."
-            );
-        }
 
         lostItem.markAsReturned();
         lostItemRepository.flush();
@@ -160,15 +152,12 @@ public class LostItemService {
                 .toList();
     }
 
-    // 10. 신고 존재 여부 확인
+    // 신고 존재 여부 확인
     private LostItem getLostItem(Long id) {
 
         return lostItemRepository.findById(id)
                 .orElseThrow(() ->
-                        new ResponseStatusException(
-                                HttpStatus.NOT_FOUND,
-                                "신고를 찾을 수 없습니다. ID: " + id
-                        )
+                        new LostItemNotFoundException(id)
                 );
     }
 
