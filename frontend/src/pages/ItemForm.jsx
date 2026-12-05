@@ -19,7 +19,7 @@ const EMPTY_FORM = {
   image: null
 }
 
-export default function ItemForm() {
+export default function ItemForm({ user }) {
   const { id } = useParams()
   const navigate = useNavigate()
 
@@ -126,7 +126,7 @@ export default function ItemForm() {
     }
   }
 
-  if (loading) return <p>불러오는 중...</p>
+  if (loading) return <p className="panel empty" role="status">불러오는 중...</p>
 
   if (id && !form.id) {
     return (
@@ -134,6 +134,11 @@ export default function ItemForm() {
           {error || '신고를 불러오지 못했습니다.'}
         </p>
     )
+  }
+
+  // 남의 글은 수정 화면을 보여주지 않음
+  if (id && form.writer !== user) {
+    return <p className="error">본인이 작성한 글만 수정할 수 있습니다.</p>
   }
 
   return (
@@ -280,7 +285,7 @@ export default function ItemForm() {
           )}
         </div>
 
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error" role="alert">{error}</p>}
 
         <div className="actions end">
 
