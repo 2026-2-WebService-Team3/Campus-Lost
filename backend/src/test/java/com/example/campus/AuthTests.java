@@ -2,8 +2,9 @@ package com.example.campus;
 
 import com.example.campus.entity.Member;
 import com.example.campus.repository.MemberRepository;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -22,7 +23,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
+@ActiveProfiles("test")
 @AutoConfigureMockMvc
+@Transactional // 테스트마다 롤백
 class AuthTests {
 
     @Autowired
@@ -33,11 +36,6 @@ class AuthTests {
 
     @Autowired
     PasswordEncoder passwordEncoder;
-
-    @BeforeEach
-    void setUp() {
-        memberRepository.deleteAll();
-    }
 
     private ResultActions register(String username) throws Exception {
         return mockMvc.perform(post("/api/auth/register").with(csrf())

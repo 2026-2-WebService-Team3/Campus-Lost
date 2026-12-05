@@ -4,9 +4,10 @@ import com.example.campus.entity.Member;
 import com.example.campus.repository.LostItemRepository;
 import com.example.campus.repository.MemberRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -22,7 +23,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
+@ActiveProfiles("test")
 @AutoConfigureMockMvc
+@Transactional // 테스트마다 롤백
 class OwnershipTests {
 
     private static final String BODY = """
@@ -43,7 +46,6 @@ class OwnershipTests {
 
     @BeforeEach
     void setUp() throws Exception {
-        clear();
         memberRepository.save(new Member("owner", "x"));
         memberRepository.save(new Member("other", "x"));
 
@@ -53,12 +55,6 @@ class OwnershipTests {
                 .andExpect(jsonPath("$.writer").value("owner"))
                 .andReturn().getResponse().getContentAsString();
         itemId = new ObjectMapper().readTree(response).get("id").asLong();
-    }
-
-    @AfterEach
-    void clear() {
-        lostItemRepository.deleteAll();
-        memberRepository.deleteAll();
     }
 
     private RequestPostProcessor owner() {
