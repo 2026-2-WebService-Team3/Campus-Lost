@@ -37,7 +37,7 @@ export default function Login({ onLogin }) {
         <h1>로그인</h1>
 
         {location.state?.registered && (
-            <p className="muted">가입이 완료됐습니다. 로그인해 주세요.</p>
+            <p className="success" role="status">가입이 완료됐습니다. 로그인해 주세요.</p>
         )}
 
         <label className="field">
@@ -61,7 +61,7 @@ export default function Login({ onLogin }) {
           />
         </label>
 
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error" role="alert">{error}</p>}
 
         <button type="submit" disabled={submitting}>
           {submitting ? '로그인 중...' : '로그인'}

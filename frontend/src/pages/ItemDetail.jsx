@@ -8,6 +8,7 @@ import {
   getItem,
   returnItem
 } from '../api'
+import Photo from '../components/Photo'
 
 export default function ItemDetail({ user }) {
   const { id } = useParams()
@@ -82,8 +83,15 @@ export default function ItemDetail({ user }) {
   }
 
   // 오류 및 로딩 처리
-  if (error) return <p className="error">{error}</p>
-  if (!item) return <p>불러오는 중...</p>
+  if (error) {
+    return (
+        <div className="panel empty" role="alert">
+          <p className="error">{error}</p>
+          <Link to="/" className="button secondary">목록으로</Link>
+        </div>
+    )
+  }
+  if (!item) return <p className="panel empty" role="status">불러오는 중...</p>
 
   // 작성자 본인에게만 관리 버튼 표시 (권한 검사는 Backend가 담당)
   const isOwner = Boolean(user) && item.writer === user
@@ -98,45 +106,34 @@ export default function ItemDetail({ user }) {
 
           {/* 사진 미리보기 */}
           <div className="detail-photo">
-            {item.image ? (
-                <img src={item.image.url} alt={item.title} />
-            ) : (
-                <span>사진 없음</span>
-            )}
+            <Photo image={item.image} alt={item.title} />
           </div>
 
           <div className="detail-info">
 
-            {/* 신고 유형 및 카테고리 */}
-            <div>
-            <span className={`badge ${item.type.toLowerCase()}`}>
-              {TYPE_LABEL[item.type]}
-            </span>
-
-              <span className="category">
-              {item.category}
-            </span>
+            {/* 작성자와 장소 */}
+            <div className="writer">
+              <span className="avatar" aria-hidden="true">
+                {item.writer ? item.writer[0].toUpperCase() : '?'}
+              </span>
+              <div>
+                <strong>{item.writer || '알 수 없음'}</strong>
+                <p className="meta">{item.location}</p>
+              </div>
             </div>
 
-            <h1>{item.title}</h1>
+            {/* 신고 유형과 반환 상태 */}
+            <div>
+              <span className={`badge ${item.type.toLowerCase()}`}>
+                {TYPE_LABEL[item.type]}
+              </span>
+              <span className="badge status">{STATUS_LABEL[item.status]}</span>
+            </div>
 
-            {/* 상세 정보 */}
-            <dl>
-              <dt>상태</dt>
-              <dd>{STATUS_LABEL[item.status]}</dd>
-
-              <dt>작성자</dt>
-              <dd>{item.writer || '알 수 없음'}</dd>
-
-              <dt>장소</dt>
-              <dd>{item.location}</dd>
-
-              <dt>등록 날짜</dt>
-              <dd>{item.date}</dd>
-
-              <dt>연락 방법</dt>
-              <dd>{item.contact}</dd>
-            </dl>
+            <div>
+              <h1>{item.title}</h1>
+              <p className="meta">{item.category} · {item.date} 등록</p>
+            </div>
 
             {/* 상세 설명 */}
             <p className={item.description
@@ -144,6 +141,12 @@ export default function ItemDetail({ user }) {
                 : 'description muted'}>
               {item.description || '내용이 없습니다.'}
             </p>
+
+            {/* 연락 방법 */}
+            <dl>
+              <dt>연락 방법</dt>
+              <dd>{item.contact}</dd>
+            </dl>
 
             <div className="actions">
 
@@ -168,15 +171,6 @@ export default function ItemDetail({ user }) {
                     수정
                   </Link>
 
-                  {/* 삭제 버튼 */}
-                  <button
-                      className="danger"
-                      onClick={handleDelete}
-                      disabled={deleting}
-                  >
-                    {deleting ? '삭제 중...' : '삭제'}
-                  </button>
-
                   {item.status === 'UNRETURNED' && (
                       <button
                           onClick={handleReturn}
@@ -185,6 +179,15 @@ export default function ItemDetail({ user }) {
                         {returning ? '처리 중...' : '반환 처리'}
                       </button>
                   )}
+
+                  {/* 삭제 버튼 */}
+                  <button
+                      className="danger"
+                      onClick={handleDelete}
+                      disabled={deleting}
+                  >
+                    {deleting ? '삭제 중...' : '삭제'}
+                  </button>
                   </>
               )}
 
