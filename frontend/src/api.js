@@ -1,4 +1,3 @@
-
 // Backend API 주소 설정
 const API_BASE_URL = (
     import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'
@@ -29,6 +28,11 @@ export const TYPE_LABEL = {
   FOUND: '습득',
 }
 
+export const STATUS_LABEL = {
+  UNRETURNED: '미반환',
+  RETURNED: '반환 완료',
+}
+
 // 공통 HTTP 요청 처리
 async function request(path, options = {}) {
 
@@ -47,7 +51,6 @@ async function request(path, options = {}) {
     )
   }
 
-  // DELETE 응답은 Body가 없음
   if (response.status === 204) return null
 
   return response.json()
@@ -82,7 +85,7 @@ function normalizeItem(item) {
   }
 }
 
-// Frontend → Backend Request DTO 변환
+// Frontend → Backend Request DTO
 function toRequest(data) {
 
   return {
@@ -98,8 +101,7 @@ function toRequest(data) {
   }
 }
 
-// GET: 신고 목록 조회
-// Backend 페이지네이션 및 정렬 적용
+// GET: Backend 복합검색 + 페이지네이션 + 정렬
 export async function getItems({
                                  type,
                                  category,
@@ -107,6 +109,7 @@ export async function getItems({
                                  from,
                                  to,
                                  keyword,
+                                 status,
                                  page = 0,
                                  size = 6,
                                  sort = 'newest',
@@ -114,7 +117,12 @@ export async function getItems({
 
   const params = new URLSearchParams()
 
-  // 카테고리 조건 전달
+  // 유형
+  if (type) {
+    params.set('type', type)
+  }
+
+  // 카테고리
   if (category) {
 
     params.set(
@@ -123,121 +131,57 @@ export async function getItems({
     )
   }
 
-  // 복합검색 조건 확인
-  const hasAdvancedSearch =
-      type || location || from || to || keyword
-
-  // 일반 목록 및 카테고리 조회
-  // Backend Pagination 적용
-  if (!hasAdvancedSearch) {
-
-    params.set('page', String(page))
-
-    params.set('size', String(size))
-
-    params.set(
-        'sort',
-        sort === 'oldest'
-            ? 'createdAt,asc'
-            : 'createdAt,desc'
-    )
-
-    const data = await request(
-        `${ITEMS_URL}/page?${params.toString()}`
-    )
-
-    return {
-      ...data,
-
-      content: data.content.map(normalizeItem),
-    }
+  // 장소
+  if (location?.trim()) {
+    params.set('location', location.trim())
   }
 
-  // 복합검색은 다음 Commit에서 Backend로 이전
-  // 현재는 기존 Frontend 검색 기능을 유지
-  const query = params.toString()
+  // 키워드
+  if (keyword?.trim()) {
+    params.set('keyword', keyword.trim())
+  }
 
-  const data = await request(
-      `${ITEMS_URL}${query ? `?${query}` : ''}`
+  // 반환 상태
+  if (status) {
+    params.set('status', status)
+  }
+
+  // 시작 날짜
+  if (from) {
+    params.set('from', from)
+  }
+
+  // 종료 날짜
+  if (to) {
+    params.set('to', to)
+  }
+
+  // 페이지네이션
+  params.set('page', String(page))
+  params.set('size', String(size))
+
+  // 정렬
+  params.set(
+      'sort',
+      sort === 'oldest'
+          ? 'createdAt,asc'
+          : 'createdAt,desc'
   )
 
-  let items = data.map(normalizeItem)
+  // Backend에서 검색과 페이지네이션 처리
+  const data = await request(
+      `${ITEMS_URL}/page?${params.toString()}`
+  )
 
-  // 유형 검색
-  if (type) {
-
-    items = items.filter(
-        i => i.type === type
-    )
-  }
-
-  // 장소 검색
-  if (location) {
-
-    items = items.filter(
-        i => i.location.includes(location)
-    )
-  }
-
-  // 시작 날짜 검색
-  if (from) {
-
-    items = items.filter(
-        i => i.date >= from
-    )
-  }
-
-  // 종료 날짜 검색
-  if (to) {
-
-    items = items.filter(
-        i => i.date <= to
-    )
-  }
-
-  // 키워드 검색
-  if (keyword) {
-
-    items = items.filter(
-        i =>
-            i.title.includes(keyword) ||
-            i.description.includes(keyword)
-    )
-  }
-
-  // 임시 Frontend 정렬
-  items.sort((a, b) => {
-
-    const order =
-        String(a.createdAt).localeCompare(
-            String(b.createdAt)
-        ) || a.id - b.id
-
-    return sort === 'oldest' ? order : -order
-  })
-
-  // 복합검색에 대한 임시 Frontend Pagination
+  // 응답 데이터만 화면 형식으로 변환
   return {
+    ...data,
 
-    content: items.slice(
-        page * size,
-        page * size + size
-    ),
-
-    page,
-
-    size,
-
-    totalPages: Math.max(
-        1,
-        Math.ceil(items.length / size)
-    ),
-
-    totalElements: items.length,
+    content: data.content.map(normalizeItem),
   }
 }
 
-// GET: 신고 상세 조회
+// GET: 상세 조회
 export async function getItem(id) {
 
   const data = await request(
@@ -258,9 +202,7 @@ export async function createItem(data) {
       'Content-Type': 'application/json',
     },
 
-    body: JSON.stringify(
-        toRequest(data)
-    ),
+    body: JSON.stringify(toRequest(data)),
   })
 
   return saveImage(saved, data.image)
@@ -278,9 +220,7 @@ export async function updateItem(id, data) {
           'Content-Type': 'application/json',
         },
 
-        body: JSON.stringify(
-            toRequest(data)
-        ),
+        body: JSON.stringify(toRequest(data)),
       }
   )
 
