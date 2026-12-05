@@ -1,4 +1,3 @@
-
 // Backend API 주소 설정
 const API_BASE_URL = (
     import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'
@@ -17,7 +16,9 @@ const CATEGORY_MAP = {
 }
 
 const REVERSE_CATEGORY_MAP = Object.fromEntries(
-    Object.entries(CATEGORY_MAP).map(([key, value]) => [value, key])
+    Object.entries(CATEGORY_MAP).map(
+        ([key, value]) => [value, key]
+    )
 )
 
 export const CATEGORIES = Object.keys(CATEGORY_MAP)
@@ -27,15 +28,26 @@ export const TYPE_LABEL = {
   FOUND: '습득',
 }
 
+export const STATUS_LABEL = {
+  UNRETURNED: '미반환',
+  RETURNED: '반환 완료',
+}
+
 // 공통 HTTP 요청 처리
 async function request(path, options = {}) {
-  const response = await fetch(`${API_BASE_URL}${path}`, options)
+
+  const response = await fetch(
+      `${API_BASE_URL}${path}`,
+      options
+  )
 
   if (!response.ok) {
+
     const error = await response.json().catch(() => ({}))
 
     throw new Error(
-        error.message || `API 요청 실패 (${response.status})`
+        error.message ||
+        `API 요청 실패 (${response.status})`
     )
   }
 
@@ -44,38 +56,52 @@ async function request(path, options = {}) {
   return response.json()
 }
 
-// Backend 데이터를 Frontend 형식으로 변환
+// Backend → Frontend 데이터 변환
 function normalizeItem(item) {
+
   const attachment = item.attachments?.[0]
 
   return {
     ...item,
-    category: REVERSE_CATEGORY_MAP[item.category] || item.category,
+
+    category:
+        REVERSE_CATEGORY_MAP[item.category] || item.category,
+
     date: item.createdAt?.slice(0, 10) || '',
+
     image: attachment
         ? {
           id: attachment.id,
+
           name: attachment.originalFilename,
-          url: `${API_BASE_URL}/api/attachments/${attachment.id}/view`,
-          downloadUrl: `${API_BASE_URL}/api/attachments/${attachment.id}/download`,
+
+          url:
+              `${API_BASE_URL}/api/attachments/${attachment.id}/view`,
+
+          downloadUrl:
+              `${API_BASE_URL}/api/attachments/${attachment.id}/download`,
         }
         : null,
   }
 }
 
-// Frontend 데이터를 Backend Request DTO로 변환
+// Frontend → Backend Request DTO
 function toRequest(data) {
+
   return {
     title: data.title,
     description: data.description,
     type: data.type,
-    category: CATEGORY_MAP[data.category] || data.category,
+
+    category:
+        CATEGORY_MAP[data.category] || data.category,
+
     location: data.location,
     contact: data.contact,
   }
 }
 
-// GET: 전체 신고 조회
+// GET: Backend 복합검색 + 페이지네이션 + 정렬
 export async function getItems({
                                  type,
                                  category,
@@ -83,75 +109,99 @@ export async function getItems({
                                  from,
                                  to,
                                  keyword,
+                                 status,
                                  page = 0,
                                  size = 6,
                                  sort = 'newest',
                                } = {}) {
+
   const params = new URLSearchParams()
 
-  if (category) {
-    params.set('category', CATEGORY_MAP[category] || category)
-  }
-
-  const query = params.toString()
-
-  const data = await request(
-      `${ITEMS_URL}${query ? `?${query}` : ''}`
-  )
-
-  let items = data.map(normalizeItem)
-
-  // 임시 Frontend 복합검색
+  // 유형
   if (type) {
-    items = items.filter(i => i.type === type)
+    params.set('type', type)
   }
 
-  if (location) {
-    items = items.filter(i => i.location.includes(location))
-  }
+  // 카테고리
+  if (category) {
 
-  if (from) {
-    items = items.filter(i => i.date >= from)
-  }
-
-  if (to) {
-    items = items.filter(i => i.date <= to)
-  }
-
-  if (keyword) {
-    items = items.filter(i =>
-        i.title.includes(keyword) ||
-        i.description.includes(keyword)
+    params.set(
+        'category',
+        CATEGORY_MAP[category] || category
     )
   }
 
+  // 장소
+  if (location?.trim()) {
+    params.set('location', location.trim())
+  }
+
+  // 키워드
+  if (keyword?.trim()) {
+    params.set('keyword', keyword.trim())
+  }
+
+  // 반환 상태
+  if (status) {
+    params.set('status', status)
+  }
+
+  // 시작 날짜
+  if (from) {
+    params.set('from', from)
+  }
+
+  // 종료 날짜
+  if (to) {
+    params.set('to', to)
+  }
+
+  // 페이지네이션
+  params.set('page', String(page))
+  params.set('size', String(size))
+
   // 정렬
-  items.sort((a, b) =>
-      sort === 'oldest' ? a.id - b.id : b.id - a.id
+  params.set(
+      'sort',
+      sort === 'oldest'
+          ? 'createdAt,asc'
+          : 'createdAt,desc'
   )
 
-  // 임시 Frontend 페이지네이션
+  // Backend에서 검색과 페이지네이션 처리
+  const data = await request(
+      `${ITEMS_URL}/page?${params.toString()}`
+  )
+
+  // 응답 데이터만 화면 형식으로 변환
   return {
-    content: items.slice(page * size, page * size + size),
-    page,
-    totalPages: Math.max(1, Math.ceil(items.length / size)),
-    totalElements: items.length,
+    ...data,
+
+    content: data.content.map(normalizeItem),
   }
 }
 
 // GET: 상세 조회
 export async function getItem(id) {
-  const data = await request(`${ITEMS_URL}/${id}`)
+
+  const data = await request(
+      `${ITEMS_URL}/${id}`
+  )
+
   return normalizeItem(data)
 }
 
 // POST: 신고 등록
 export async function createItem(data) {
+
   const saved = await request(ITEMS_URL, {
+
     method: 'POST',
+
     headers: {
       'Content-Type': 'application/json',
     },
+
     body: JSON.stringify(toRequest(data)),
   })
 
@@ -160,84 +210,129 @@ export async function createItem(data) {
 
 // PUT: 신고 수정
 export async function updateItem(id, data) {
-  const saved = await request(`${ITEMS_URL}/${id}`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(toRequest(data)),
-  })
+
+  const saved = await request(
+      `${ITEMS_URL}/${id}`, {
+
+        method: 'PUT',
+
+        headers: {
+          'Content-Type': 'application/json',
+        },
+
+        body: JSON.stringify(toRequest(data)),
+      }
+  )
 
   return saveImage(saved, data.image)
 }
 
 // DELETE: 신고 삭제
 export async function deleteItem(id) {
-  await request(`${ITEMS_URL}/${id}`, {
-    method: 'DELETE',
-  })
+
+  await request(
+      `${ITEMS_URL}/${id}`, {
+
+        method: 'DELETE',
+      }
+  )
 }
 
 // PATCH: 반환 처리
 export async function returnItem(id) {
-  const data = await request(`${ITEMS_URL}/${id}/return`, {
-    method: 'PATCH',
-  })
+
+  const data = await request(
+      `${ITEMS_URL}/${id}/return`, {
+
+        method: 'PATCH',
+      }
+  )
 
   return normalizeItem(data)
 }
 
 // POST: 사진 업로드
 export async function uploadImage(id, file) {
+
   const formData = new FormData()
+
   formData.append('files', file)
 
-  return request(`${ITEMS_URL}/${id}/attachments`, {
-    method: 'POST',
-    body: formData,
-  })
+  return request(
+      `${ITEMS_URL}/${id}/attachments`, {
+
+        method: 'POST',
+
+        body: formData,
+      }
+  )
 }
 
 // 신고 저장 후 사진 업로드
 async function saveImage(saved, image) {
-  if (!image?.file) return normalizeItem(saved)
+
+  if (!image?.file) {
+
+    return normalizeItem(saved)
+  }
 
   try {
+
     await uploadImage(saved.id, image.file)
+
   } catch (error) {
+
     const uploadError = new Error(
         `신고는 저장됐지만 사진 업로드에 실패했습니다: ${error.message}`
     )
+
     uploadError.savedId = saved.id
+
     throw uploadError
   }
 
   return getItem(saved.id)
 }
 
-// 사진 미리보기
+// 사진 용량 제한
 export const MAX_IMAGE_SIZE = 1024 * 1024
 
+// 사진 미리보기
 export function readImage(file) {
+
   return new Promise((resolve, reject) => {
-    if (!['image/jpeg', 'image/png', 'image/gif'].includes(file.type)) {
-      return reject(new Error('JPG, PNG, GIF 파일만 가능합니다.'))
+
+    if (
+        !['image/jpeg', 'image/png', 'image/gif']
+            .includes(file.type)
+    ) {
+
+      return reject(
+          new Error('JPG, PNG, GIF 파일만 가능합니다.')
+      )
     }
 
     if (file.size > MAX_IMAGE_SIZE) {
-      return reject(new Error('사진은 1MB 이하만 올릴 수 있습니다.'))
+
+      return reject(
+          new Error('사진은 1MB 이하만 올릴 수 있습니다.')
+      )
     }
 
     const reader = new FileReader()
 
     reader.onload = () => resolve({
+
       name: file.name,
+
       url: reader.result,
+
       file: file,
     })
 
-    reader.onerror = () =>
-        reject(new Error('사진을 읽지 못했습니다.'))
+    reader.onerror = () => reject(
+        new Error('사진을 읽지 못했습니다.')
+    )
 
     reader.readAsDataURL(file)
   })
