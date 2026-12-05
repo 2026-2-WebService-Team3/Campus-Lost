@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { startTransition, useEffect, useState } from 'react'
 import {
   Link,
   NavLink,
@@ -14,6 +14,7 @@ import ItemDetail from './pages/ItemDetail'
 import ItemForm from './pages/ItemForm'
 import Login from './pages/Login'
 import Register from './pages/Register'
+import MyItems from './pages/MyItems'
 
 // 로그인해야 볼 수 있는 화면
 function RequireLogin({ user, children }) {
@@ -50,7 +51,8 @@ export default function App() {
     try {
       await logout()
       navigate('/')
-      setUser(null)
+      // 화면 이동과 함께 반영해야 로그인 화면으로 튕기지 않음
+      startTransition(() => setUser(null))
     } catch (e) {
       alert(e.message)
     }
@@ -73,6 +75,7 @@ export default function App() {
             {user && (
                 <>
                   <span className="nav-user">{user}</span>
+                  <NavLink to="/my" className="nav-link">내 글</NavLink>
                   <button className="secondary" onClick={handleLogout}>
                     로그아웃
                   </button>
@@ -85,12 +88,15 @@ export default function App() {
       <main className="container">
         <Routes>
           <Route path="/" element={<ItemList />} />
-          <Route path="/items/:id" element={<ItemDetail />} />
+          <Route path="/items/:id" element={<ItemDetail user={user} />} />
           <Route path="/items/new" element={
-            <RequireLogin user={user}><ItemForm /></RequireLogin>
+            <RequireLogin user={user}><ItemForm user={user} /></RequireLogin>
           } />
           <Route path="/items/:id/edit" element={
-            <RequireLogin user={user}><ItemForm /></RequireLogin>
+            <RequireLogin user={user}><ItemForm user={user} /></RequireLogin>
+          } />
+          <Route path="/my" element={
+            <RequireLogin user={user}><MyItems /></RequireLogin>
           } />
           <Route path="/login" element={<Login onLogin={setUser} />} />
           <Route path="/register" element={<Register />} />

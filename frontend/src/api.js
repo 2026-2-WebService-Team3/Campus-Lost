@@ -205,6 +205,20 @@ export async function getItems({
   }
 }
 
+// GET: 내가 작성한 글 (페이지네이션)
+export async function getMyItems(page = 0, size = 6) {
+
+  const data = await request(
+      `${ITEMS_URL}/my?page=${page}&size=${size}`
+  )
+
+  return {
+    ...data,
+
+    content: data.content.map(normalizeItem),
+  }
+}
+
 // GET: 상세 조회
 export async function getItem(id) {
 

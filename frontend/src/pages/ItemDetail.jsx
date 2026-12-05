@@ -1,15 +1,22 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { TYPE_LABEL, deleteItem, getItem } from '../api'
+import {
+  STATUS_LABEL,
+  TYPE_LABEL,
+  deleteItem,
+  getItem,
+  returnItem
+} from '../api'
 
-export default function ItemDetail() {
+export default function ItemDetail({ user }) {
   const { id } = useParams()
   const navigate = useNavigate()
 
   const [item, setItem] = useState(null)
   const [error, setError] = useState('')
   const [deleting, setDeleting] = useState(false)
+  const [returning, setReturning] = useState(false)
 
   // Backend에서 상세 데이터 조회
   useEffect(() => {
@@ -53,9 +60,33 @@ export default function ItemDetail() {
     }
   }
 
+  // 반환 처리
+  async function handleReturn() {
+    if (returning) return
+
+    if (!confirm('반환 완료로 처리할까요? 되돌릴 수 없습니다.')) {
+      return
+    }
+
+    setReturning(true)
+
+    try {
+      setItem(await returnItem(id))
+
+    } catch (e) {
+      alert(e.message)
+
+    } finally {
+      setReturning(false)
+    }
+  }
+
   // 오류 및 로딩 처리
   if (error) return <p className="error">{error}</p>
   if (!item) return <p>불러오는 중...</p>
+
+  // 작성자 본인에게만 관리 버튼 표시 (권한 검사는 Backend가 담당)
+  const isOwner = Boolean(user) && item.writer === user
 
   return (
       <>
@@ -91,6 +122,12 @@ export default function ItemDetail() {
 
             {/* 상세 정보 */}
             <dl>
+              <dt>상태</dt>
+              <dd>{STATUS_LABEL[item.status]}</dd>
+
+              <dt>작성자</dt>
+              <dd>{item.writer || '알 수 없음'}</dd>
+
               <dt>장소</dt>
               <dd>{item.location}</dd>
 
@@ -121,22 +158,35 @@ export default function ItemDetail() {
                   </a>
               )}
 
-              {/* 수정 페이지 이동 */}
-              <Link
-                  to={`/items/${item.id}/edit`}
-                  className="button secondary"
-              >
-                수정
-              </Link>
+              {isOwner && (
+                  <>
+                  {/* 수정 페이지 이동 */}
+                  <Link
+                      to={`/items/${item.id}/edit`}
+                      className="button secondary"
+                  >
+                    수정
+                  </Link>
 
-              {/* 삭제 버튼 */}
-              <button
-                  className="danger"
-                  onClick={handleDelete}
-                  disabled={deleting}
-              >
-                {deleting ? '삭제 중...' : '삭제'}
-              </button>
+                  {/* 삭제 버튼 */}
+                  <button
+                      className="danger"
+                      onClick={handleDelete}
+                      disabled={deleting}
+                  >
+                    {deleting ? '삭제 중...' : '삭제'}
+                  </button>
+
+                  {item.status === 'UNRETURNED' && (
+                      <button
+                          onClick={handleReturn}
+                          disabled={returning}
+                      >
+                        {returning ? '처리 중...' : '반환 처리'}
+                      </button>
+                  )}
+                  </>
+              )}
 
             </div>
           </div>
