@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  STATUS_LABEL,
-  TYPE_LABEL,
   deleteItem,
   getMyItems,
   returnItem
 } from '../api'
+import ItemCard from '../components/ItemCard'
 
 export default function MyItems() {
   const [page, setPage] = useState(0)
@@ -58,8 +57,17 @@ export default function MyItems() {
     }
   }
 
-  if (error) return <p className="error">{error}</p>
-  if (!result) return <p>불러오는 중...</p>
+  if (error) {
+    return (
+        <div className="panel empty" role="alert">
+          <p className="error">{error}</p>
+          <button className="secondary" onClick={() => setReload(prev => prev + 1)}>
+            다시 시도
+          </button>
+        </div>
+    )
+  }
+  if (!result) return <p className="panel empty" role="status">불러오는 중...</p>
 
   return (
       <>
@@ -77,19 +85,9 @@ export default function MyItems() {
 
         ) : (
 
-            <ul className="my-list">
+            <ul className="cards panel">
               {result.content.map(item => (
-                  <li key={item.id} className="panel my-item">
-
-                    <div>
-                      <span className={`badge ${item.type.toLowerCase()}`}>
-                        {TYPE_LABEL[item.type]}
-                      </span>
-                      <Link to={`/items/${item.id}`}>{item.title}</Link>
-                      <p className="meta">
-                        {item.location} · {item.date} · {STATUS_LABEL[item.status]}
-                      </p>
-                    </div>
+                  <ItemCard key={item.id} item={item}>
 
                     <div className="my-actions">
                       <Link
@@ -98,6 +96,20 @@ export default function MyItems() {
                       >
                         수정
                       </Link>
+
+                      {item.status === 'UNRETURNED' && (
+                          <button
+                              className="return"
+                              disabled={busy}
+                              onClick={() => handleAction(
+                                  '반환 완료로 처리할까요? 되돌릴 수 없습니다.',
+                                  returnItem,
+                                  item.id
+                              )}
+                          >
+                            반환 처리
+                          </button>
+                      )}
 
                       <button
                           className="danger"
@@ -110,28 +122,15 @@ export default function MyItems() {
                       >
                         삭제
                       </button>
-
-                      {item.status === 'UNRETURNED' && (
-                          <button
-                              disabled={busy}
-                              onClick={() => handleAction(
-                                  '반환 완료로 처리할까요? 되돌릴 수 없습니다.',
-                                  returnItem,
-                                  item.id
-                              )}
-                          >
-                            반환 처리
-                          </button>
-                      )}
                     </div>
-                  </li>
+                  </ItemCard>
               ))}
             </ul>
 
         )}
 
         {result.totalPages > 1 && (
-            <nav className="pagination">
+            <nav className="pagination" aria-label="페이지">
               <button
                   className="secondary"
                   disabled={result.first}

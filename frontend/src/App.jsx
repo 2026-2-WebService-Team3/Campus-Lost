@@ -20,13 +20,28 @@ import MyItems from './pages/MyItems'
 function RequireLogin({ user, children }) {
   const location = useLocation()
 
-  if (user === undefined) return <p>불러오는 중...</p>
+  if (user === undefined) return <p className="panel empty" role="status">불러오는 중...</p>
 
   if (!user) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
   }
 
   return children
+}
+
+// 하단 탭바 아이콘 (글자가 함께 있어 장식용)
+const ICONS = {
+  list: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z',
+  write: 'M12 5v14M5 12h14',
+  my: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM5 20a7 7 0 0 1 14 0'
+}
+
+function Icon({ name }) {
+  return (
+      <svg className="tab-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d={ICONS[name]} />
+      </svg>
+  )
 }
 
 export default function App() {
@@ -63,25 +78,32 @@ export default function App() {
       <header className="header">
         <div className="header-inner">
           <Link to="/" className="logo">
-            <span className="logo-mark">CL</span>
+            <svg className="logo-mark" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 2a8 8 0 0 0-8 8c0 5.5 8 12 8 12s8-6.5 8-12a8 8 0 0 0-8-8Zm0 11a3 3 0 1 1 0-6 3 3 0 0 1 0 6Z" />
+            </svg>
             Campus Lost
           </Link>
-          <nav>
-            <NavLink to="/" end className="nav-link">목록</NavLink>
-            <Link to="/items/new" className="button">+ 신고 등록</Link>
+          {/* 화면 이동 메뉴: 넓은 화면은 로고 옆, 좁은 화면은 하단 탭바 */}
+          <nav className="menu" aria-label="주 메뉴">
+            <NavLink to="/" end className="nav-link"><Icon name="list" />목록</NavLink>
+            {user && <NavLink to="/my" className="nav-link"><Icon name="my" />내 글</NavLink>}
+            <Link to="/items/new" className="button write"><Icon name="write" />신고 등록</Link>
+          </nav>
+
+          {/* 계정 영역: 항상 오른쪽 위 */}
+          <div className="account">
             {user === null && (
-                <NavLink to="/login" className="nav-link">로그인</NavLink>
+                <NavLink to="/login" className="button secondary login">로그인</NavLink>
             )}
             {user && (
                 <>
-                  <span className="nav-user">{user}</span>
-                  <NavLink to="/my" className="nav-link">내 글</NavLink>
-                  <button className="secondary" onClick={handleLogout}>
+                  <span className="nav-user"><strong>{user}</strong>님</span>
+                  <button className="secondary logout" onClick={handleLogout}>
                     로그아웃
                   </button>
                 </>
             )}
-          </nav>
+          </div>
         </div>
       </header>
 

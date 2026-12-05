@@ -126,7 +126,7 @@ export default function ItemForm({ user }) {
     }
   }
 
-  if (loading) return <p>불러오는 중...</p>
+  if (loading) return <p className="panel empty" role="status">불러오는 중...</p>
 
   if (id && !form.id) {
     return (
@@ -285,7 +285,7 @@ export default function ItemForm({ user }) {
           )}
         </div>
 
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error" role="alert">{error}</p>}
 
         <div className="actions end">
 
