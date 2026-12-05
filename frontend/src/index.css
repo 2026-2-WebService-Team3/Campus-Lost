@@ -255,3 +255,7 @@ button:disabled { opacity: 0.4; cursor: default; }
   .detail-info, .item-form { padding: 20px; }
   .row { grid-template-columns: 1fr; }
 }
+
+/* ---------- 로그인·회원가입 ---------- */
+.auth-form { max-width: 400px; }
+.nav-user { color: var(--muted); font-weight: 600; }
