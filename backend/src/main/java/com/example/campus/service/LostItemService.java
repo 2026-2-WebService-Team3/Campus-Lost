@@ -1,3 +1,4 @@
+
 package com.example.campus.service;
 
 import com.example.campus.dto.LostItemRequest;
@@ -8,6 +9,9 @@ import com.example.campus.entity.ItemStatus;
 import com.example.campus.entity.ItemType;
 import com.example.campus.entity.LostItem;
 import com.example.campus.repository.LostItemRepository;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,12 +24,15 @@ public class LostItemService {
     private final LostItemRepository lostItemRepository;
     private final FileStorageService fileStorageService;
 
-    public LostItemService(LostItemRepository lostItemRepository,
-                           FileStorageService fileStorageService) {
+    public LostItemService(
+            LostItemRepository lostItemRepository,
+            FileStorageService fileStorageService) {
+
         this.lostItemRepository = lostItemRepository;
         this.fileStorageService = fileStorageService;
     }
 
+    // 기존 전체 신고 조회 및 카테고리 검색
     @Transactional(readOnly = true)
     public List<LostItemResponse> findAll(Category category) {
 
@@ -38,22 +45,47 @@ public class LostItemService {
                 .toList();
     }
 
+    // 신규: 페이지네이션 및 카테고리 검색
+    @Transactional(readOnly = true)
+    public Page<LostItemResponse> findAllPaged(
+            Category category,
+            Pageable pageable) {
+
+        Page<LostItem> items;
+
+        if (category == null) {
+            items = lostItemRepository.findAll(pageable);
+        } else {
+            items = lostItemRepository.findByCategory(
+                    category, pageable);
+        }
+
+        return items.map(LostItemResponse::from);
+    }
+
+    // 개별 신고 조회
     @Transactional(readOnly = true)
     public LostItemResponse findById(Long id) {
+
         return LostItemResponse.from(getLostItem(id));
     }
 
+    // 신고 등록
     @Transactional
     public LostItemResponse create(LostItemRequest request) {
 
-        LostItem newLostItem = lostItemRepository.save(new LostItem(normalize(request)));
+        LostItem newLostItem = lostItemRepository.save(
+                new LostItem(normalize(request))
+        );
 
         return LostItemResponse.from(newLostItem);
     }
 
+    // 신고 수정
     @Transactional
     public LostItemResponse update(
-            Long id, LostItemRequest request) {
+            Long id,
+            LostItemRequest request) {
 
         LostItem lostItem = getLostItem(id);
 
@@ -63,18 +95,25 @@ public class LostItemService {
         return LostItemResponse.from(lostItem);
     }
 
+    // 신고 삭제
     @Transactional
     public void delete(Long id) {
 
         lostItemRepository.findById(id).ifPresent(lostItem -> {
+
             lostItemRepository.delete(lostItem);
-            // flush로 DELETE SQL이 성공한 뒤 파일을 삭제
-            // 한계: 커밋 전 삭제라서, 이후 파일 삭제나 커밋이 실패하면 DB는 롤백되지만 지운 파일은 복구되지 않음
+
+            // DELETE SQL이 성공한 뒤 첨부파일 삭제
+            // 이후 트랜잭션이 롤백되더라도
+            // 이미 삭제된 파일은 복구되지 않을 수 있음
             lostItemRepository.flush();
-            lostItem.getAttachmentList().forEach(fileStorageService::deleteIfExists);
+
+            lostItem.getAttachmentList()
+                    .forEach(fileStorageService::deleteIfExists);
         });
     }
 
+    // 반환 처리
     @Transactional
     public LostItemResponse markAsReturned(Long id) {
 
@@ -86,6 +125,8 @@ public class LostItemService {
         return LostItemResponse.from(lostItem);
     }
 
+    // 기존 검색 기능
+    // 다음 Commit에서 Specification 기반 검색으로 개선 예정
     @Transactional(readOnly = true)
     public List<LostItemResponse> search(
             String keyword,
@@ -99,38 +140,46 @@ public class LostItemService {
         if (type != null && category != null) {
 
             items = lostItemRepository
-                    .findByTypeAndCategory(
-                            type, category);
+                    .findByTypeAndCategory(type, category);
+
         } else if (hasText(keyword)) {
 
             items = lostItemRepository
                     .findByTitleContainingIgnoreCaseOrDescriptionContainingIgnoreCase(
-                            keyword.trim(), keyword.trim());
+                            keyword.trim(),
+                            keyword.trim());
+
         } else if (type != null) {
 
             items = lostItemRepository.findByType(type);
+
         } else if (category != null) {
 
             items = lostItemRepository.findByCategory(category);
+
         } else if (hasText(location)) {
 
             items = lostItemRepository
-                    .findByLocationContainingIgnoreCase(location.trim());
+                    .findByLocationContainingIgnoreCase(
+                            location.trim());
+
         } else if (status != null) {
 
             items = lostItemRepository.findByStatus(status);
+
         } else {
 
             items = lostItemRepository.findAll();
         }
 
-
         return items.stream()
 
                 .filter(item ->
                         !hasText(keyword)
-                                || containsIgnoreCase(item.getTitle(), keyword)
-                                || containsIgnoreCase(item.getDescription(), keyword))
+                                || containsIgnoreCase(
+                                item.getTitle(), keyword)
+                                || containsIgnoreCase(
+                                item.getDescription(), keyword))
 
                 .filter(item ->
                         type == null
@@ -142,7 +191,8 @@ public class LostItemService {
 
                 .filter(item ->
                         !hasText(location)
-                                || containsIgnoreCase(item.getLocation(), location))
+                                || containsIgnoreCase(
+                                item.getLocation(), location))
 
                 .filter(item ->
                         status == null
@@ -157,21 +207,30 @@ public class LostItemService {
 
         return lostItemRepository.findById(id)
                 .orElseThrow(() ->
-                        new LostItemNotFoundException(id)
-                );
+                        new LostItemNotFoundException(id));
     }
 
+    // 문자열 존재 여부 확인
     private boolean hasText(String value) {
+
         return value != null && !value.isBlank();
     }
 
+    // 대소문자를 구분하지 않는 문자열 검색
     private boolean containsIgnoreCase(
-            String text, String keyword) {
+            String text,
+            String keyword) {
+
         return text.toLowerCase(Locale.ROOT)
-                .contains(keyword.trim().toLowerCase(Locale.ROOT));
+                .contains(
+                        keyword.trim()
+                                .toLowerCase(Locale.ROOT));
     }
 
-    private LostItemRequest normalize(LostItemRequest request) {
+    // 입력값 공백 제거
+    private LostItemRequest normalize(
+            LostItemRequest request) {
+
         return new LostItemRequest(
                 request.title().strip(),
                 request.description().strip(),
@@ -181,5 +240,4 @@ public class LostItemService {
                 request.contact().strip()
         );
     }
-
 }
