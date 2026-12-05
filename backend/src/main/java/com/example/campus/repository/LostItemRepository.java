@@ -6,9 +6,13 @@ import com.example.campus.entity.ItemType;
 import com.example.campus.entity.ItemStatus;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 import java.util.List;
 
-public interface LostItemRepository extends JpaRepository<LostItem, Long> {
+public interface LostItemRepository
+        extends JpaRepository<LostItem, Long> {
 
     List<LostItem> findByTitleContainingIgnoreCaseOrDescriptionContainingIgnoreCase(
             String title, String description);
@@ -20,7 +24,11 @@ public interface LostItemRepository extends JpaRepository<LostItem, Long> {
     List<LostItem> findByLocationContainingIgnoreCase(String location);
 
     List<LostItem> findByStatus(ItemStatus status);
+
     List<LostItem> findByTypeAndCategory(
             ItemType type, Category category);
 
+    // Pagination 적용
+    Page<LostItem> findByCategory(
+            Category category, Pageable pageable);
 }
