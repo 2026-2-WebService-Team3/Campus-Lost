@@ -1,8 +1,3 @@
-// Backend API 주소 설정
-const API_BASE_URL = (
-    import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'
-).replace(/\/$/, '')
-
 const ITEMS_URL = '/api/items'
 
 // 카테고리 변환
@@ -33,22 +28,51 @@ export const STATUS_LABEL = {
   RETURNED: '반환 완료',
 }
 
+// XSRF-TOKEN 쿠키 읽기
+function readCsrfCookie() {
+  const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)
+  return match ? decodeURIComponent(match[1]) : ''
+}
+
+// 쿠키가 없으면(첫 방문, 로그인·로그아웃 직후) 새로 발급
+async function getCsrfToken() {
+  if (!readCsrfCookie()) {
+    await fetch('/api/auth/csrf')
+  }
+  return readCsrfCookie()
+}
+
 // 공통 HTTP 요청 처리
 async function request(path, options = {}) {
 
-  const response = await fetch(
-      `${API_BASE_URL}${path}`,
-      options
-  )
+  // 상대 경로 요청: 개발은 Vite proxy, 배포는 Vercel rewrite가 Backend로 전달
+  const method = options.method || 'GET'
+  const headers = { ...options.headers }
+
+  // GET 외 요청에는 CSRF 토큰 헤더 추가
+  if (method !== 'GET') {
+    headers['X-XSRF-TOKEN'] = await getCsrfToken()
+  }
+
+  const response = await fetch(path, { ...options, headers })
 
   if (!response.ok) {
 
     const error = await response.json().catch(() => ({}))
 
-    throw new Error(
+    // 세션이 만료되면 App에 알림 (로그인 실패의 401은 제외)
+    if (response.status === 401 && !path.startsWith('/api/auth/')) {
+      window.dispatchEvent(new Event('auth:expired'))
+    }
+
+    const apiError = new Error(
         error.message ||
         `API 요청 실패 (${response.status})`
     )
+
+    apiError.status = response.status
+
+    throw apiError
   }
 
   if (response.status === 204) return null
@@ -76,10 +100,10 @@ function normalizeItem(item) {
           name: attachment.originalFilename,
 
           url:
-              `${API_BASE_URL}/api/attachments/${attachment.id}/view`,
+              `/api/attachments/${attachment.id}/view`,
 
           downloadUrl:
-              `${API_BASE_URL}/api/attachments/${attachment.id}/download`,
+              `/api/attachments/${attachment.id}/download`,
         }
         : null,
   }
@@ -174,6 +198,20 @@ export async function getItems({
   )
 
   // 응답 데이터만 화면 형식으로 변환
+  return {
+    ...data,
+
+    content: data.content.map(normalizeItem),
+  }
+}
+
+// GET: 내가 작성한 글 (페이지네이션)
+export async function getMyItems(page = 0, size = 6) {
+
+  const data = await request(
+      `${ITEMS_URL}/my?page=${page}&size=${size}`
+  )
+
   return {
     ...data,
 
@@ -335,5 +373,33 @@ export function readImage(file) {
     )
 
     reader.readAsDataURL(file)
+  })
+}
+
+// 회원가입
+export function register(username, password) {
+  return postAuth('/api/auth/register', { username, password })
+}
+
+// 로그인
+export function login(username, password) {
+  return postAuth('/api/auth/login', { username, password })
+}
+
+// 로그아웃
+export function logout() {
+  return request('/api/auth/logout', { method: 'POST' })
+}
+
+// 로그인한 사용자 조회 (비로그인은 401)
+export function getMe() {
+  return request('/api/auth/me')
+}
+
+function postAuth(path, body) {
+  return request(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
   })
 }

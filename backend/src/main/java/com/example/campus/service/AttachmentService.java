@@ -9,6 +9,7 @@ import com.example.campus.entity.LostItem;
 import com.example.campus.repository.AttachmentRepository;
 import com.example.campus.repository.LostItemRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -25,9 +26,13 @@ public class AttachmentService {
     private final FileStorageService fileStorageService;
 
     @Transactional
-    public List<AttachmentResponse> upload(Long itemId, List<MultipartFile> files) {
+    public List<AttachmentResponse> upload(Long itemId, List<MultipartFile> files, String username) {
         LostItem lostItem = lostItemRepository.findById(itemId)
                 .orElseThrow(() -> new LostItemNotFoundException(itemId));
+
+        if (!lostItem.isWrittenBy(username)) {
+            throw new AccessDeniedException("본인의 글이 아닙니다.");
+        }
 
         List<Attachment> created = new ArrayList<>();
         try {
