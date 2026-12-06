@@ -3,10 +3,10 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   CATEGORIES,
-  TYPE_LABEL,
   STATUS_LABEL,
   getItems
 } from '../api'
+import ItemCard from '../components/ItemCard'
 
 // 기본 검색 조건
 const EMPTY_SEARCH = {
@@ -143,14 +143,43 @@ export default function ItemList() {
 
         {/* 복합검색 화면 */}
         <form
-            className="panel search"
+            className="search" role="search"
             onSubmit={handleSearch}
         >
+
+          {/* 키워드 검색 */}
+          <label className="field keyword">
+
+            <span className="sr">키워드</span>
+
+            <input
+                name="keyword"
+                value={form.keyword}
+                onChange={handleChange}
+                type="search"
+                placeholder="제목·내용으로 검색"
+            />
+
+          </label>
+
+          {/* 장소 검색 */}
+          <label className="field">
+
+            <span className="sr">장소</span>
+
+            <input
+                name="location"
+                value={form.location}
+                onChange={handleChange}
+                placeholder="장소 (예: 뉴턴홀)"
+            />
+
+          </label>
 
           {/* 신고 유형 검색 */}
           <label className="field">
 
-            <span>유형</span>
+            <span className="sr">유형</span>
 
             <select
                 name="type"
@@ -158,7 +187,7 @@ export default function ItemList() {
                 onChange={handleChange}
             >
 
-              <option value="">전체</option>
+              <option value="">유형 전체</option>
 
               <option value="LOST">분실</option>
 
@@ -171,7 +200,7 @@ export default function ItemList() {
           {/* 카테고리 검색 */}
           <label className="field">
 
-            <span>카테고리</span>
+            <span className="sr">카테고리</span>
 
             <select
                 name="category"
@@ -179,7 +208,7 @@ export default function ItemList() {
                 onChange={handleChange}
             >
 
-              <option value="">전체</option>
+              <option value="">카테고리 전체</option>
 
               {CATEGORIES.map(c => (
 
@@ -196,7 +225,7 @@ export default function ItemList() {
           {/* 신규: 반환 상태 검색 */}
           <label className="field">
 
-            <span>반환 상태</span>
+            <span className="sr">반환 상태</span>
 
             <select
                 name="status"
@@ -204,7 +233,7 @@ export default function ItemList() {
                 onChange={handleChange}
             >
 
-              <option value="">전체</option>
+              <option value="">반환 상태 전체</option>
 
               {Object.entries(STATUS_LABEL).map(
                   ([value, label]) => (
@@ -220,36 +249,8 @@ export default function ItemList() {
 
           </label>
 
-          {/* 장소 검색 */}
-          <label className="field">
-
-            <span>장소</span>
-
-            <input
-                name="location"
-                value={form.location}
-                onChange={handleChange}
-                placeholder="예: 뉴턴홀"
-            />
-
-          </label>
-
-          {/* 키워드 검색 */}
-          <label className="field">
-
-            <span>키워드</span>
-
-            <input
-                name="keyword"
-                value={form.keyword}
-                onChange={handleChange}
-                placeholder="제목·내용"
-            />
-
-          </label>
-
           {/* 등록 날짜 범위 검색 */}
-          <fieldset className="field wide">
+          <fieldset className="field dates">
 
             <legend>등록 날짜</legend>
 
@@ -294,21 +295,19 @@ export default function ItemList() {
 
           </div>
 
+          {/* 검색 조건 오류 */}
+          {searchError && (
+              <p className="error" role="alert">
+                {searchError}
+              </p>
+          )}
+
         </form>
-
-        {/* 검색 조건 오류 */}
-        {searchError && (
-
-            <p className="error">
-              {searchError}
-            </p>
-
-        )}
 
         {/* 검색 결과 개수 및 정렬 */}
         <div className="list-bar">
 
-        <span>
+        <span role="status">
 
           {loading || error
 
@@ -348,7 +347,7 @@ export default function ItemList() {
         {/* API 오류 처리 */}
         {error ? (
 
-            <div className="panel empty">
+            <div className="panel empty" role="alert">
 
               <p className="error">
                 {error}
@@ -393,68 +392,10 @@ export default function ItemList() {
         ) : (
 
             /* Backend에서 반환한 신고 목록 */
-            <ul className="cards">
+            <ul className="cards panel">
 
               {result.content.map(item => (
-
-                  <li key={item.id}>
-
-                    <Link
-                        to={`/items/${item.id}`}
-                        className="card"
-                    >
-
-                      <div className="thumb">
-
-                        {/* 첨부 사진 출력 */}
-                        {item.image ? (
-
-                            <img
-                                src={item.image.url}
-                                alt={item.title}
-                            />
-
-                        ) : (
-
-                            <span>사진 없음</span>
-
-                        )}
-
-                        {/* 분실·습득 유형 표시 */}
-                        <span
-                            className={`badge ${item.type.toLowerCase()}`}
-                        >
-                    {TYPE_LABEL[item.type]}
-                  </span>
-
-                      </div>
-
-                      <div className="card-body">
-
-                        {/* 카테고리 */}
-                        <span className="category">
-                    {item.category}
-                  </span>
-
-                        {/* 제목 */}
-                        <h3>{item.title}</h3>
-
-                        {/* 장소 */}
-                        <p className="meta">
-                          {item.location}
-                        </p>
-
-                        {/* 등록 날짜 */}
-                        <p className="meta">
-                          {item.date}
-                        </p>
-
-                      </div>
-
-                    </Link>
-
-                  </li>
-
+                  <ItemCard key={item.id} item={item} />
               ))}
 
             </ul>

@@ -24,12 +24,12 @@ import org.springframework.format.annotation.DateTimeFormat;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/items")
@@ -38,20 +38,19 @@ public class LostItemController {
 
     private final LostItemService lostItemService;
 
-    // 기존 전체 조회
+    // 목록 조회 (페이지)
     @Operation(
             summary = "신고 목록 조회",
-            description = "전체 신고 및 카테고리별 신고를 조회합니다."
+            description = "전체 또는 카테고리별 신고를 최신순으로 페이지 조회합니다."
     )
     @GetMapping
-    public ResponseEntity<List<LostItemResponse>> findAll(
+    public ResponseEntity<PageResponse<LostItemResponse>> findAll(
+            @RequestParam(required = false) Category category,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "6") int size) {
 
-            @RequestParam(required = false)
-            Category category) {
-
-        return ResponseEntity.ok(
-                lostItemService.findAll(category)
-        );
+        return ResponseEntity.ok(PageResponse.from(
+                lostItemService.findAll(category, latestFirst(page, size))));
     }
 
     // 복합검색 + 페이지네이션 + 정렬
@@ -187,6 +186,18 @@ public class LostItemController {
         );
     }
 
+    // 내 글 목록
+    @Operation(summary = "내 글 목록", description = "로그인한 사용자의 신고를 최신순으로 조회합니다.")
+    @GetMapping("/my")
+    public ResponseEntity<PageResponse<LostItemResponse>> findMine(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "6") int size,
+            Authentication authentication) {
+
+        return ResponseEntity.ok(PageResponse.from(
+                lostItemService.findMine(authentication.getName(), latestFirst(page, size))));
+    }
+
     // 신고 상세 조회
     @Operation(
             summary = "신고 상세 조회",
@@ -208,11 +219,12 @@ public class LostItemController {
     )
     @PostMapping
     public ResponseEntity<LostItemResponse> create(
-            @Valid @RequestBody LostItemRequest request) {
+            @Valid @RequestBody LostItemRequest request,
+            Authentication authentication) {
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(lostItemService.create(request));
+                .body(lostItemService.create(request, authentication.getName()));
     }
 
     // 신고 수정
@@ -223,10 +235,11 @@ public class LostItemController {
     @PutMapping("/{id}")
     public ResponseEntity<LostItemResponse> update(
             @PathVariable Long id,
-            @Valid @RequestBody LostItemRequest request) {
+            @Valid @RequestBody LostItemRequest request,
+            Authentication authentication) {
 
         return ResponseEntity.ok(
-                lostItemService.update(id, request)
+                lostItemService.update(id, request, authentication.getName())
         );
     }
 
@@ -237,9 +250,10 @@ public class LostItemController {
     )
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(
-            @PathVariable Long id) {
+            @PathVariable Long id,
+            Authentication authentication) {
 
-        lostItemService.delete(id);
+        lostItemService.delete(id, authentication.getName());
 
         return ResponseEntity.noContent().build();
     }
@@ -251,10 +265,23 @@ public class LostItemController {
     )
     @PatchMapping("/{id}/return")
     public ResponseEntity<LostItemResponse> markAsReturned(
-            @PathVariable Long id) {
+            @PathVariable Long id,
+            Authentication authentication) {
 
         return ResponseEntity.ok(
-                lostItemService.markAsReturned(id)
+                lostItemService.markAsReturned(id, authentication.getName())
         );
+    }
+
+    // 페이지 값 검증 후 최신순 Pageable 생성
+    private Pageable latestFirst(int page, int size) {
+
+        if (page < 0 || size < 1 || size > 100) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "페이지 번호는 0 이상, 크기는 1~100이어야 합니다.");
+        }
+
+        return PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
     }
 }

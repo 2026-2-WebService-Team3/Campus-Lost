@@ -10,6 +10,7 @@ import java.util.List;
 
 public record LostItemResponse(
         Long id,
+        String writer,
         String title,
         String description,
         ItemType type,
@@ -24,6 +25,7 @@ public record LostItemResponse(
     public static LostItemResponse from(LostItem lostItem) {
         return new LostItemResponse(
                 lostItem.getId(),
+                lostItem.getWriter() == null ? null : lostItem.getWriter().getUsername(),
                 lostItem.getTitle(),
                 lostItem.getDescription(),
                 lostItem.getType(),

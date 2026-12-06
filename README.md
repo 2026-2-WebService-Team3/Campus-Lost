@@ -14,7 +14,7 @@
 
 | 구분 | URL                                 |
 |---|-------------------------------------|
-| GitHub | https://github.com/dbseend/Campus-Lost |
+| GitHub | https://github.com/2026-2-WebService-Team3/Campus-Lost |
 | Frontend | https://campus-lost-tan.vercel.app/ |
 | Backend | https://campus-lost-lznv.onrender.com/api/items |
 | Swagger (로컬) | http://localhost:8080/swagger-ui/index.html |

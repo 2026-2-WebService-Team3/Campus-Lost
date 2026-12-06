@@ -3,6 +3,7 @@ package com.example.campus.exception;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -56,6 +57,22 @@ public class GlobalExceptionHandler {
         return ResponseEntity
                 .status(HttpStatus.CONFLICT)
                 .body(new ApiError("ALREADY_RETURNED", ex.getMessage()));
+    }
+
+    // 이미 사용 중인 username → 409
+    @ExceptionHandler(DuplicateUsernameException.class)
+    public ResponseEntity<ApiError> handleDuplicateUsername(DuplicateUsernameException ex) {
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(new ApiError("DUPLICATE_USERNAME", ex.getMessage()));
+    }
+
+    // 로그인 실패 → 401
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ApiError> handleLoginFailed(AuthenticationException ex) {
+        return ResponseEntity
+                .status(HttpStatus.UNAUTHORIZED)
+                .body(new ApiError("LOGIN_FAILED", "아이디 또는 비밀번호가 올바르지 않습니다."));
     }
 
     // 파일 검증 실패 등 잘못된 요청 → 400
