@@ -57,10 +57,16 @@ public class LostItem {
     @LastModifiedDate
     private LocalDateTime updatedAt;
 
+    // 작성자 (로그인 도입 전 글은 null)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "writer_id")
+    private Member writer;
+
     @OneToMany(mappedBy = "lostItem", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Attachment> attachmentList = new ArrayList<>();
 
-    public LostItem(LostItemRequest request) {
+    public LostItem(LostItemRequest request, Member writer) {
+        this.writer = writer;
         this.title = request.title();
         this.description = request.description();
         this.type = request.type();
@@ -76,6 +82,10 @@ public class LostItem {
         this.category = request.category();
         this.location = request.location();
         this.contact = request.contact();
+    }
+
+    public boolean isWrittenBy(String username) {
+        return writer != null && writer.getUsername().equals(username);
     }
 
     public void addAttachment(Attachment attachment) {

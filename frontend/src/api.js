@@ -1,90 +1,405 @@
-// 백엔드(Spring Boot) 연동 전까지 localStorage로 API를 흉내 내는 파일입니다.
-// shortcut: localStorage mock, 14주차 React 연동 때 각 함수 안을 fetch('/api/...') 호출로 바꾸면 됩니다.
-// 모든 함수가 Promise를 반환하므로 화면 코드는 바꿀 필요가 없습니다.
+const ITEMS_URL = '/api/items'
 
-const ITEMS_KEY = 'campuslost.items'
+// 카테고리 변환
+const CATEGORY_MAP = {
+  '전자기기': 'ELECTRONICS',
+  '지갑/카드': 'WALLET_CARD',
+  '가방': 'BAG',
+  '의류': 'CLOTHING',
+  '도서/문구': 'BOOK_STATIONERY',
+  '기타': 'ETC',
+}
 
-export const CATEGORIES = ['전자기기', '지갑/카드', '가방', '의류', '도서/문구', '기타']
-export const TYPE_LABEL = { LOST: '분실', FOUND: '습득' }
+const REVERSE_CATEGORY_MAP = Object.fromEntries(
+    Object.entries(CATEGORY_MAP).map(
+        ([key, value]) => [value, key]
+    )
+)
 
-function load(key, fallback) {
-  try {
-    return JSON.parse(localStorage.getItem(key)) ?? fallback
-  } catch {
-    return fallback
+export const CATEGORIES = Object.keys(CATEGORY_MAP)
+
+export const TYPE_LABEL = {
+  LOST: '분실',
+  FOUND: '습득',
+}
+
+export const STATUS_LABEL = {
+  UNRETURNED: '미반환',
+  RETURNED: '반환 완료',
+}
+
+// XSRF-TOKEN 쿠키 읽기
+function readCsrfCookie() {
+  const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)
+  return match ? decodeURIComponent(match[1]) : ''
+}
+
+// 쿠키가 없으면(첫 방문, 로그인·로그아웃 직후) 새로 발급
+async function getCsrfToken() {
+  if (!readCsrfCookie()) {
+    await fetch('/api/auth/csrf')
   }
+  return readCsrfCookie()
 }
 
-function save(key, value) {
-  localStorage.setItem(key, JSON.stringify(value))
+// 공통 HTTP 요청 처리
+async function request(path, options = {}) {
+
+  // 상대 경로 요청: 개발은 Vite proxy, 배포는 Vercel rewrite가 Backend로 전달
+  const method = options.method || 'GET'
+  const headers = { ...options.headers }
+
+  // GET 외 요청에는 CSRF 토큰 헤더 추가
+  if (method !== 'GET') {
+    headers['X-XSRF-TOKEN'] = await getCsrfToken()
+  }
+
+  const response = await fetch(path, { ...options, headers })
+
+  if (!response.ok) {
+
+    const error = await response.json().catch(() => ({}))
+
+    // 세션이 만료되면 App에 알림 (로그인 실패의 401은 제외)
+    if (response.status === 401 && !path.startsWith('/api/auth/')) {
+      window.dispatchEvent(new Event('auth:expired'))
+    }
+
+    const apiError = new Error(
+        error.message ||
+        `API 요청 실패 (${response.status})`
+    )
+
+    apiError.status = response.status
+
+    throw apiError
+  }
+
+  if (response.status === 204) return null
+
+  return response.json()
 }
 
-// 로그인·회원가입은 아직 제외했습니다. Spring Security 연동 때 인증과 "본인 글만 수정·삭제"를 추가합니다.
+// Backend → Frontend 데이터 변환
+function normalizeItem(item) {
 
-// ---------- 신고 (GET/POST/PUT/DELETE /api/items) ----------
+  const attachment = item.attachments?.[0]
 
-// GET /api/items?type=&category=&location=&from=&to=&keyword=&page=&size=&sort=
-export async function getItems({ type, category, location, from, to, keyword, page = 0, size = 6, sort = 'newest' }) {
-  let items = load(ITEMS_KEY, [])
-
-  if (type) items = items.filter((i) => i.type === type)
-  if (category) items = items.filter((i) => i.category === category)
-  if (location) items = items.filter((i) => i.location.includes(location))
-  if (from) items = items.filter((i) => i.date >= from)
-  if (to) items = items.filter((i) => i.date <= to)
-  if (keyword) items = items.filter((i) => i.title.includes(keyword) || i.description.includes(keyword))
-
-  items.sort((a, b) => (sort === 'oldest' ? a.id - b.id : b.id - a.id))
-
-  const totalPages = Math.max(1, Math.ceil(items.length / size))
   return {
-    content: items.slice(page * size, page * size + size),
-    page,
-    totalPages,
-    totalElements: items.length,
+    ...item,
+
+    category:
+        REVERSE_CATEGORY_MAP[item.category] || item.category,
+
+    date: item.createdAt?.slice(0, 10) || '',
+
+    image: attachment
+        ? {
+          id: attachment.id,
+
+          name: attachment.originalFilename,
+
+          url:
+              `/api/attachments/${attachment.id}/view`,
+
+          downloadUrl:
+              `/api/attachments/${attachment.id}/download`,
+        }
+        : null,
   }
 }
 
+// Frontend → Backend Request DTO
+function toRequest(data) {
+
+  return {
+    title: data.title,
+    description: data.description,
+    type: data.type,
+
+    category:
+        CATEGORY_MAP[data.category] || data.category,
+
+    location: data.location,
+    contact: data.contact,
+  }
+}
+
+// GET: Backend 복합검색 + 페이지네이션 + 정렬
+export async function getItems({
+                                 type,
+                                 category,
+                                 location,
+                                 from,
+                                 to,
+                                 keyword,
+                                 status,
+                                 page = 0,
+                                 size = 6,
+                                 sort = 'newest',
+                               } = {}) {
+
+  const params = new URLSearchParams()
+
+  // 유형
+  if (type) {
+    params.set('type', type)
+  }
+
+  // 카테고리
+  if (category) {
+
+    params.set(
+        'category',
+        CATEGORY_MAP[category] || category
+    )
+  }
+
+  // 장소
+  if (location?.trim()) {
+    params.set('location', location.trim())
+  }
+
+  // 키워드
+  if (keyword?.trim()) {
+    params.set('keyword', keyword.trim())
+  }
+
+  // 반환 상태
+  if (status) {
+    params.set('status', status)
+  }
+
+  // 시작 날짜
+  if (from) {
+    params.set('from', from)
+  }
+
+  // 종료 날짜
+  if (to) {
+    params.set('to', to)
+  }
+
+  // 페이지네이션
+  params.set('page', String(page))
+  params.set('size', String(size))
+
+  // 정렬
+  params.set(
+      'sort',
+      sort === 'oldest'
+          ? 'createdAt,asc'
+          : 'createdAt,desc'
+  )
+
+  // Backend에서 검색과 페이지네이션 처리
+  const data = await request(
+      `${ITEMS_URL}/page?${params.toString()}`
+  )
+
+  // 응답 데이터만 화면 형식으로 변환
+  return {
+    ...data,
+
+    content: data.content.map(normalizeItem),
+  }
+}
+
+// GET: 내가 작성한 글 (페이지네이션)
+export async function getMyItems(page = 0, size = 6) {
+
+  const data = await request(
+      `${ITEMS_URL}/my?page=${page}&size=${size}`
+  )
+
+  return {
+    ...data,
+
+    content: data.content.map(normalizeItem),
+  }
+}
+
+// GET: 상세 조회
 export async function getItem(id) {
-  const item = load(ITEMS_KEY, []).find((i) => i.id === Number(id))
-  if (!item) throw new Error('신고를 찾을 수 없습니다.')
-  return item
+
+  const data = await request(
+      `${ITEMS_URL}/${id}`
+  )
+
+  return normalizeItem(data)
 }
 
+// POST: 신고 등록
 export async function createItem(data) {
-  const items = load(ITEMS_KEY, [])
-  const id = items.reduce((max, i) => Math.max(max, i.id), 0) + 1
-  const item = { ...data, id, createdAt: new Date().toISOString() }
-  items.push(item)
-  save(ITEMS_KEY, items)
-  return item
+
+  const saved = await request(ITEMS_URL, {
+
+    method: 'POST',
+
+    headers: {
+      'Content-Type': 'application/json',
+    },
+
+    body: JSON.stringify(toRequest(data)),
+  })
+
+  return saveImage(saved, data.image)
 }
 
+// PUT: 신고 수정
 export async function updateItem(id, data) {
-  const items = load(ITEMS_KEY, [])
-  const index = items.findIndex((i) => i.id === Number(id))
-  if (index < 0) throw new Error('신고를 찾을 수 없습니다.')
-  items[index] = { ...items[index], ...data }
-  save(ITEMS_KEY, items)
-  return items[index]
+
+  const saved = await request(
+      `${ITEMS_URL}/${id}`, {
+
+        method: 'PUT',
+
+        headers: {
+          'Content-Type': 'application/json',
+        },
+
+        body: JSON.stringify(toRequest(data)),
+      }
+  )
+
+  return saveImage(saved, data.image)
 }
 
+// DELETE: 신고 삭제
 export async function deleteItem(id) {
-  save(ITEMS_KEY, load(ITEMS_KEY, []).filter((i) => i.id !== Number(id)))
+
+  await request(
+      `${ITEMS_URL}/${id}`, {
+
+        method: 'DELETE',
+      }
+  )
 }
 
-// ---------- 사진 업로드 (POST /api/items/{id}/attachments) ----------
+// PATCH: 반환 처리
+export async function returnItem(id) {
 
-// mock 전용: 파일을 data URL로 바꿔 신고 안에 저장합니다. localStorage 용량 때문에 1MB로 제한합니다.
+  const data = await request(
+      `${ITEMS_URL}/${id}/return`, {
+
+        method: 'PATCH',
+      }
+  )
+
+  return normalizeItem(data)
+}
+
+// POST: 사진 업로드
+export async function uploadImage(id, file) {
+
+  const formData = new FormData()
+
+  formData.append('files', file)
+
+  return request(
+      `${ITEMS_URL}/${id}/attachments`, {
+
+        method: 'POST',
+
+        body: formData,
+      }
+  )
+}
+
+// 신고 저장 후 사진 업로드
+async function saveImage(saved, image) {
+
+  if (!image?.file) {
+
+    return normalizeItem(saved)
+  }
+
+  try {
+
+    await uploadImage(saved.id, image.file)
+
+  } catch (error) {
+
+    const uploadError = new Error(
+        `신고는 저장됐지만 사진 업로드에 실패했습니다: ${error.message}`
+    )
+
+    uploadError.savedId = saved.id
+
+    throw uploadError
+  }
+
+  return getItem(saved.id)
+}
+
+// 사진 용량 제한
 export const MAX_IMAGE_SIZE = 1024 * 1024
 
+// 사진 미리보기
 export function readImage(file) {
+
   return new Promise((resolve, reject) => {
-    if (!file.type.startsWith('image/')) return reject(new Error('이미지 파일만 올릴 수 있습니다.'))
-    if (file.size > MAX_IMAGE_SIZE) return reject(new Error('사진은 1MB 이하만 올릴 수 있습니다.'))
+
+    if (
+        !['image/jpeg', 'image/png', 'image/gif']
+            .includes(file.type)
+    ) {
+
+      return reject(
+          new Error('JPG, PNG, GIF 파일만 가능합니다.')
+      )
+    }
+
+    if (file.size > MAX_IMAGE_SIZE) {
+
+      return reject(
+          new Error('사진은 1MB 이하만 올릴 수 있습니다.')
+      )
+    }
+
     const reader = new FileReader()
-    reader.onload = () => resolve({ name: file.name, url: reader.result })
-    reader.onerror = () => reject(new Error('사진을 읽지 못했습니다.'))
+
+    reader.onload = () => resolve({
+
+      name: file.name,
+
+      url: reader.result,
+
+      file: file,
+    })
+
+    reader.onerror = () => reject(
+        new Error('사진을 읽지 못했습니다.')
+    )
+
     reader.readAsDataURL(file)
+  })
+}
+
+// 회원가입
+export function register(username, password) {
+  return postAuth('/api/auth/register', { username, password })
+}
+
+// 로그인
+export function login(username, password) {
+  return postAuth('/api/auth/login', { username, password })
+}
+
+// 로그아웃
+export function logout() {
+  return request('/api/auth/logout', { method: 'POST' })
+}
+
+// 로그인한 사용자 조회 (비로그인은 401)
+export function getMe() {
+  return request('/api/auth/me')
+}
+
+function postAuth(path, body) {
+  return request(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
   })
 }
