@@ -391,6 +391,14 @@ export function logout() {
   return request('/api/auth/logout', { method: 'POST' })
 }
 
+// 사용할 수 있는 로그인 방식 (Google 설정 여부)
+export function getAuthProviders() {
+  return request('/api/auth/providers')
+}
+
+// Google 로그인 시작 주소 (Backend가 Google 화면으로 이동시킴)
+export const GOOGLE_LOGIN_URL = '/api/oauth2/authorization/google'
+
 // 로그인한 사용자 조회 (비로그인은 401)
 export function getMe() {
   return request('/api/auth/me')

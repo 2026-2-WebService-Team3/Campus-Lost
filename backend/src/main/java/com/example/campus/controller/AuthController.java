@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -22,7 +23,10 @@ import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfLogoutHandler;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -34,6 +38,9 @@ public class AuthController {
     private final SecurityContextRepository securityContextRepository;
     private final SessionAuthenticationStrategy sessionAuthenticationStrategy;
     private final CsrfTokenRepository csrfTokenRepository;
+
+    @Value("${app.google.client-id:}")
+    private String googleClientId;
 
     @Operation(summary = "회원가입", description = "이미 사용 중인 아이디는 409를 반환합니다.")
     @PostMapping("/register")
@@ -76,6 +83,12 @@ public class AuthController {
     @GetMapping("/me")
     public ResponseEntity<MemberResponse> me(Authentication authentication) {
         return ResponseEntity.ok(new MemberResponse(authentication.getName()));
+    }
+
+    @Operation(summary = "로그인 방식", description = "Google 로그인이 설정돼 있으면 google: true")
+    @GetMapping("/providers")
+    public Map<String, Boolean> providers() {
+        return Map.of("google", StringUtils.hasText(googleClientId));
     }
 
     @Operation(summary = "CSRF 토큰 발급", description = "GET이 아닌 요청은 이 토큰을 헤더에 담아야 합니다.")
