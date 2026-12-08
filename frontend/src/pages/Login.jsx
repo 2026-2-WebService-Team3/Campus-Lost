@@ -1,6 +1,6 @@
-import { useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { login } from '../api'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { GOOGLE_LOGIN_URL, getAuthProviders, login } from '../api'
 
 export default function Login({ onLogin }) {
   const navigate = useNavigate()
@@ -10,6 +10,18 @@ export default function Login({ onLogin }) {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [googleEnabled, setGoogleEnabled] = useState(false)
+  const [searchParams] = useSearchParams()
+
+  // Backend에 Google 로그인이 설정된 경우에만 버튼 표시
+  useEffect(() => {
+    getAuthProviders()
+        .then(providers => setGoogleEnabled(Boolean(providers.google)))
+        .catch(() => setGoogleEnabled(false))
+  }, [])
+
+  // Google 로그인 실패 시 Backend가 /login?error=google 로 보냄
+  const googleError = searchParams.get('error') === 'google'
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -62,10 +74,20 @@ export default function Login({ onLogin }) {
         </label>
 
         {error && <p className="error" role="alert">{error}</p>}
+        {googleError && !error && (
+            <p className="error" role="alert">Google 로그인에 실패했습니다. 다시 시도해 주세요.</p>
+        )}
 
         <button type="submit" disabled={submitting}>
           {submitting ? '로그인 중...' : '로그인'}
         </button>
+
+        {googleEnabled && (
+            // 페이지 이동이 필요하므로 fetch가 아닌 일반 링크
+            <a className="button secondary google-login" href={GOOGLE_LOGIN_URL}>
+              Google로 로그인
+            </a>
+        )}
 
         <Link to="/register" state={location.state}>회원가입</Link>
 

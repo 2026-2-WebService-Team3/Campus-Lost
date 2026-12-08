@@ -274,6 +274,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 /* ---------- 로그인·회원가입 ---------- */
 .auth-form { max-width: 400px; margin-top: 24px; }
 .auth-form > a { text-align: center; padding: 8px; font-weight: 600; }
+.auth-form > a.google-login { padding: 10px 14px; }
 
 /* ---------- 좁은 화면 ---------- */
 @media (max-width: 720px) {
