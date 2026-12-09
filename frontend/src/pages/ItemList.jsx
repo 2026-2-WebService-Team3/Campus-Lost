@@ -1,12 +1,13 @@
-
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   CATEGORIES,
   STATUS_LABEL,
-  getItems
+  getItems,
+  getMapItems
 } from '../api'
 import ItemCard from '../components/ItemCard'
+import CampusMap from '../components/CampusMap'
 
 // 기본 검색 조건
 const EMPTY_SEARCH = {
@@ -26,7 +27,7 @@ export default function ItemList() {
   const [search, setSearch] = useState(EMPTY_SEARCH)
   const [page, setPage] = useState(0)
   const [sort, setSort] = useState('newest')
-
+  const [view, setView] = useState('list')
   // API 응답 데이터
   const [result, setResult] = useState({
     content: [],
@@ -39,19 +40,29 @@ export default function ItemList() {
   const [error, setError] = useState('')
   const [searchError, setSearchError] = useState('')
 
-  // Backend 복합검색 및 페이지네이션 API 호출
+// 검색 조건과 화면 방식에 따른 API 호출
   useEffect(() => {
 
     let active = true
 
+    const controller = new AbortController()
+
     setLoading(true)
     setError('')
 
-    getItems({
-      ...search,
-      page,
-      sort
-    })
+    const promise = view === 'map'
+        ? getMapItems(
+            { ...search, sort },
+            controller.signal
+        )
+        : getItems({
+          ...search,
+          page,
+          sort,
+          signal: controller.signal
+        })
+
+    promise
 
         .then(data => {
           if (active) {
@@ -73,9 +84,10 @@ export default function ItemList() {
 
     return () => {
       active = false
+      controller.abort()
     }
 
-  }, [search, page, sort])
+  }, [search, page, sort, view])
 
   // 검색 입력값 변경
   function handleChange(e) {
@@ -126,6 +138,13 @@ export default function ItemList() {
     setPage(0)
 
     setSearchError('')
+  }
+
+  function handleViewChange(nextView) {
+
+    setView(nextView)
+
+    setPage(0)
   }
 
   return (
@@ -307,43 +326,69 @@ export default function ItemList() {
         {/* 검색 결과 개수 및 정렬 */}
         <div className="list-bar">
 
-        <span role="status">
+      <span role="status">
 
-          {loading || error
+    {loading || error
+        ? '총 -건'
+        : (
+            <>
+              총 <strong>{result.totalElements}</strong>건
+            </>
+        )
+    }
 
-              ? '총 -건'
+  </span>
 
-              : (
-                  <>
-                    총 <strong>{result.totalElements}</strong>건
-                  </>
-              )
+          <div className="list-controls">
 
-          }
+            {/* 목록 및 지도 전환 버튼 */}
+            <div
+                className="view-switch"
+                aria-label="검색 결과 표시 방식"
+            >
 
-        </span>
+              <button
+                  type="button"
+                  className={view === 'list' ? '' : 'secondary'}
+                  aria-pressed={view === 'list'}
+                  onClick={() => handleViewChange('list')}
+              >
+                목록 보기
+              </button>
 
-          <select
-              value={sort}
-              onChange={e => {
+              <button
+                  type="button"
+                  className={view === 'map' ? '' : 'secondary'}
+                  aria-pressed={view === 'map'}
+                  onClick={() => handleViewChange('map')}
+              >
+                지도 보기
+              </button>
 
-                setSort(e.target.value)
+            </div>
 
-                // 정렬 변경 시 첫 페이지 조회
-                setPage(0)
+            {/* 기존 정렬 기능 */}
+            <select
+                value={sort}
+                onChange={e => {
 
-              }}
-              aria-label="정렬"
-          >
+                  setSort(e.target.value)
 
-            <option value="newest">최신순</option>
+                  setPage(0)
 
-            <option value="oldest">오래된순</option>
+                }}
+                aria-label="정렬"
+            >
 
-          </select>
+              <option value="newest">최신순</option>
+
+              <option value="oldest">오래된순</option>
+
+            </select>
+
+          </div>
 
         </div>
-
         {/* API 오류 처리 */}
         {error ? (
 
@@ -373,7 +418,11 @@ export default function ItemList() {
 
             </div>
 
-        ) : result.content.length === 0 ? (
+        ) : view === 'map' ? (
+
+    <CampusMap items={result.content} />
+
+      ) : result.content.length === 0 ? (
 
             /* 검색 결과가 없는 경우 */
             <div className="panel empty">
@@ -403,7 +452,10 @@ export default function ItemList() {
         )}
 
         {/* Backend 페이지네이션 */}
-        {!loading && !error && result.totalPages > 1 && (
+        {view === 'list' &&
+           !loading &&
+               !error &&
+           result.totalPages > 1 && (
 
             <nav
                 className="pagination"

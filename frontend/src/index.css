@@ -335,3 +335,214 @@ button:disabled { opacity: 0.4; cursor: default; }
   * { transition: none !important; }
   .card-link:hover img { transform: none; }
 }
+/* ---------- 목록 및 지도 전환 ---------- */
+
+.list-bar {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.list-controls,
+.view-switch {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.view-switch button {
+  border-radius: 999px;
+}
+
+/* ---------- 캠퍼스 지도 ---------- */
+
+.campus-map-panel {
+  padding: 16px;
+}
+
+.campus-map-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.campus-map-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.campus-map-head p {
+  margin: 4px 0 0;
+  font-size: 0.88rem;
+}
+
+.campus-map {
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
+  height: clamp(300px, 55vh, 500px);
+  border-radius: 12px;
+  background: #e2e8f0;
+}
+
+.campus-reset {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 500;
+  min-height: 36px;
+  padding: 5px 12px;
+}
+
+/* ---------- 지도 범례 ---------- */
+
+.campus-legend {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.campus-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.campus-legend i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+/* ---------- 지도 마커 ---------- */
+
+.campus-marker {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  color: white;
+  font-weight: 800;
+  font-size: 12px;
+  box-shadow: 0 1px 4px #0006;
+}
+
+/* 분실 */
+.campus-legend .lost,
+.campus-marker.lost {
+  background: #be123c;
+}
+
+/* 습득 */
+.campus-legend .found,
+.campus-marker.found {
+  background: #15803d;
+}
+
+/* 분실과 습득 모두 존재 */
+.campus-legend .mixed,
+.campus-marker.mixed {
+  background: #4f46e5;
+}
+
+/* 등록된 물건이 없는 건물 */
+.campus-legend .vacant,
+.campus-marker.vacant {
+  background: #64748b;
+}
+
+/* ---------- 지도 안내 및 검색 결과 ---------- */
+
+.campus-map-note {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin: 12px 0;
+}
+
+.campus-map-results {
+  border-top: 1px solid var(--border);
+  padding: 12px 0;
+}
+
+.campus-map-results summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ---------- 지도 건물별 게시글 ---------- */
+
+.map-building-group h3,
+.map-popup-title {
+  font-size: 1rem;
+  margin: 10px 0 6px;
+}
+
+.map-items {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.map-item + .map-item {
+  border-top: 1px solid var(--border);
+}
+
+.map-item a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  color: var(--text);
+  text-decoration: none;
+  min-width: 0;
+}
+
+.map-item a:hover strong {
+  text-decoration: underline;
+  color: var(--primary);
+}
+
+/* 지도 팝업 내부 사진 */
+.map-item-photo {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--subtle);
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.67rem;
+}
+
+.map-item-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 지도 팝업 내부 게시글 정보 */
+.map-item-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+}
+
+.map-item-info strong,
+.map-item-info > span:not(.badge),
+.map-item-info small {
+  display: block;
+}
+
+.map-item-info small {
+  color: var(--muted);
+}
