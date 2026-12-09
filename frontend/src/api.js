@@ -137,6 +137,7 @@ export async function getItems({
                                  page = 0,
                                  size = 6,
                                  sort = 'newest',
+                                 signal,
                                } = {}) {
 
   const params = new URLSearchParams()
@@ -194,7 +195,7 @@ export async function getItems({
 
   // Backend에서 검색과 페이지네이션 처리
   const data = await request(
-      `${ITEMS_URL}/page?${params.toString()}`
+      `${ITEMS_URL}/page?${params.toString()}`,{signal}
   )
 
   // 응답 데이터만 화면 형식으로 변환
@@ -204,7 +205,38 @@ export async function getItems({
     content: data.content.map(normalizeItem),
   }
 }
+// GET: 지도 표시용 전체 검색 결과 조회
+export async function getMapItems(search = {}, signal) {
 
+  const items = new Map()
+
+  let page = 0
+  let data
+
+  do {
+
+    data = await getItems({
+      ...search,
+      size: 100,
+      page,
+      signal
+    })
+
+    // ID를 기준으로 중복 데이터 방지
+    for (const item of data.content) {
+      items.set(item.id, item)
+    }
+
+    page += 1
+
+  } while (page < data.totalPages && !signal?.aborted)
+
+  return {
+    content: [...items.values()],
+    totalElements: items.size,
+    totalPages: 1
+  }
+}
 // GET: 내가 작성한 글 (페이지네이션)
 export async function getMyItems(page = 0, size = 6) {
 
