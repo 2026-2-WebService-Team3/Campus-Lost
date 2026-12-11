@@ -246,7 +246,7 @@ export default function ItemForm({ user }) {
         </label>
 
         <div className="field">
-          <span>사진 <small>(1MB 이하)</small></span>
+          <span>사진 <small>(10MB 이하)</small></span>
 
           {form.image ? (
               <div className="preview">
