@@ -365,7 +365,7 @@ async function saveImage(saved, image) {
 }
 
 // 사진 용량 제한
-export const MAX_IMAGE_SIZE = 1024 * 1024
+export const MAX_IMAGE_SIZE = 10 * 1024 * 1024
 
 // 사진 미리보기
 export function readImage(file) {
@@ -385,7 +385,7 @@ export function readImage(file) {
     if (file.size > MAX_IMAGE_SIZE) {
 
       return reject(
-          new Error('사진은 1MB 이하만 올릴 수 있습니다.')
+          new Error('사진은 10MB 이하만 올릴 수 있습니다.')
       )
     }
 
